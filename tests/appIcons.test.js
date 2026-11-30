@@ -13,6 +13,7 @@ import MusicPlayerApp from '@/system/apps/MusicPlayerApp';
 import NotesApp from '@/system/apps/NotesApp';
 import SettingsApp from '@/system/apps/SettingsApp';
 import WeatherApp from '@/system/apps/WeatherApp';
+import Terminal from '@/system/apps/Terminal';
 
 const apps = [
   AppStoreApp,
@@ -24,6 +25,7 @@ const apps = [
   NotesApp,
   SettingsApp,
   WeatherApp,
+  Terminal,
 ];
 const publicDir = path.join(__dirname, '..', 'public');
 
