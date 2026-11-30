@@ -155,27 +155,6 @@ const builtin_commands = [
   },
 ];
 
-// parse line into structured obj
-export function parser(line) {
-  if (line === null || line === undefined || typeof line !== 'string') {
-    throw new Error('Invalid line'); // TODO: A better error type and msg
-  }
-
-  if (line.trim() === '') {
-    return;
-  }
-
-  const command = {
-    cmd: null,
-    args: [],
-    options: [],
-  };
-
-  // TODO: logic
-
-  return command;
-}
-
 // execute cmd command
 export function interpret(cmd) {}
 
