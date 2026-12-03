@@ -1,0 +1,77 @@
+{
+  "taskbar": {
+    "groups": "المجموعات",
+    "windowGroupManager": "مدير مجموعات النوافذ",
+    "signedInAs": "تم التسجيل ك{{name}}",
+    "avatarAlt": "الصورة الرمزية",
+    "selectYear": "اختر السنة",
+    "selectMonthYear": "اختر الشهر - {{year}}"
+  },
+  "settings": {
+    "title": "اعدادات النظام",
+    "appearance": "المظهر",
+    "theme": "theme",
+    "language": "اللغة",
+    "languageDescription": "إختر اللغة المستخدمة في الواجهة",
+    "languageSaveError": "تعذر حفظ الإعداد في حسابك، لذا تم تعيين هذه اللغة على هذا الجهاز فقط.",
+    "wallpaper": "خلفية الشاشة",
+    "wallpaperThumbnail": "صورة مصغرة للخلفية",
+    "integrations": "الارتباطات",
+    "checkingStatus": "جارٍ التحقق من الحالة...",
+    "disconnect": "إلغاء الربط",
+    "connect": "ربط",
+    "general": "عام",
+    "notifications": "الإشعارات",
+    "autoSave": "الحفظ التلقائي",
+    "playStartupSound": "تشغيل صوت بدء التشغيل",
+    "display": "العرض",
+    "windowAnimations": "حركات النوافذ",
+    "transparencyEffects": "تأثيرات الشفافية",
+    "performance": "الأداء",
+    "hardwareAcceleration": "Hardware Acceleration",
+    "reduceMotion": "Reduce Motion",
+    "privacy": "الخصوصية",
+    "analytics": "التحليلات",
+    "errorReporting": "الإبلاغ عن خطأ"
+  },
+  "apps": {
+    "appstore": "متجر التطبيقات",
+    "browser": "المتصفح",
+    "calculator": "الحاسبة",
+    "filemanager": "مدير الملفات",
+    "monitor": "System Monitor",
+    "music-player": "مشغل الموسيقى",
+    "notes": "الملاحظات",
+    "settings": "الإعدادات",
+    "weather": "الطقس"
+  },
+  "desktop": {
+    "menu": "سطح المكتب",
+    "sortByName": "ترتيب أبجدي",
+    "autoArrange": "ترتيب الأيقونات تلقائياً"
+  },
+  "launcher": {
+    "title": "البحث",
+    "placeholder": "إبحث عن التطبيقات، الملفات و الأوامر...",
+    "results": "النتائج",
+    "noResults": "لا يوجد أي نتائج",
+    "hint": "اكتب للبحث عن التطبيقات والملفات والأوامر",
+    "groups": {
+      "apps": "التطبيقات",
+      "files": "الملفات",
+      "commands": "الأوامر"
+    },
+    "kinds": {
+      "app": "تطبيق",
+      "file": "ملف",
+      "command": "أمر"
+    },
+    "commands": {
+      "toggleDarkMode": "التبديل بين الوضع الفاتح و الداكن",
+      "nextWallpaper": "تغيير خلفية الشاشة",
+      "lock": "قفل الشاشة",
+      "logOut": "تسجيل الخروج",
+      "useTheme": "Switch to {{name}}"
+    }
+  }
+}

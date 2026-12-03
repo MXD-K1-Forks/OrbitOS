@@ -42,8 +42,9 @@ describe('locale files', () => {
     }
   });
 
-  it('ships the four languages of the first rollout plus English', () => {
+  it('ships the five languages of the first rollout plus English', () => {
     expect(LOCALES.map((l) => l.id).sort()).toEqual([
+      'ar',
       'de',
       'en',
       'es',

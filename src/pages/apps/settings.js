@@ -206,7 +206,7 @@ function PersonalizationPage({ highlight }) {
         )}
       </SettingGroup>
 
-      <SettingGroup title="Theme">
+      <SettingGroup title={t('settings.theme')}>
         <SettingRow
           id="theme"
           icon={setting('theme').icon}
@@ -461,6 +461,7 @@ function SoundPage({ highlight, values, onToggle }) {
 }
 
 function IntegrationsPage({ highlight }) {
+  const { t } = useI18n();
   const p = usePalette();
   const [authStatus, setAuthStatus] = useState({
     connected: false,
@@ -513,7 +514,7 @@ function IntegrationsPage({ highlight }) {
           onClick={disconnect}
           className={`rounded-lg px-3 py-1.5 text-sm font-medium ${p.secondary} ${p.focus}`}
         >
-          Disconnect
+          {t('settings.disconnect')}
         </button>
       </>
     );
@@ -526,7 +527,7 @@ function IntegrationsPage({ highlight }) {
         }}
         className={`rounded-lg px-3 py-1.5 text-sm font-medium ${p.primary} ${p.focus}`}
       >
-        Connect
+        {t('settings.connect')}
       </button>
     );
   }
