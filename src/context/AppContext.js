@@ -24,6 +24,7 @@ function appReducer(state, action) {
               ? {
                   ...app,
                   zIndex: state.nextZIndex,
+                  isMinimized: false,
                   alwaysOnTop: app.alwaysOnTop || false, // Ensure alwaysOnTop is defined
                 }
               : app,
@@ -45,6 +46,32 @@ function appReducer(state, action) {
         activeApp: action.payload.id,
         nextZIndex: state.nextZIndex + 1,
       };
+    case 'PLACE_WINDOWS': {
+      const placements = new Map(
+        action.payload.map((window, index) => [
+          window.id,
+          { ...window, zIndex: state.nextZIndex + index },
+        ]),
+      );
+      const visible = action.payload.filter((window) => !window.isMinimized);
+      const active = visible[visible.length - 1];
+      return {
+        ...state,
+        openApps: state.openApps.map((app) => {
+          const target = placements.get(app.id);
+          return target?.bounds?.size && target.bounds.position && !app.groupId
+            ? {
+                ...app,
+                placement: target.bounds,
+                zIndex: target.zIndex,
+                isMinimized: Boolean(target.isMinimized),
+              }
+            : app;
+        }),
+        activeApp: active?.id || state.activeApp,
+        nextZIndex: state.nextZIndex + action.payload.length,
+      };
+    }
     case 'CLOSE_APP':
       return {
         ...state,
@@ -57,7 +84,7 @@ function appReducer(state, action) {
         activeApp: action.payload,
         openApps: state.openApps.map((app) =>
           app.id === action.payload
-            ? { ...app, zIndex: state.nextZIndex, minimized: false }
+            ? { ...app, zIndex: state.nextZIndex, isMinimized: false }
             : app,
         ),
         nextZIndex: state.nextZIndex + 1,

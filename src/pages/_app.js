@@ -11,6 +11,8 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { DriveProvider } from '@/context/DriveContext';
 import { MusicProvider } from '@/context/MusicContext';
 import { I18nProvider } from '@/context/I18nContext';
+import { ContextMenuProvider } from '@/context/ContextMenuContext';
+import PwaManager from '@/components/PwaManager';
 
 function LockContent({ children }) {
   const { user } = useAuth();
@@ -27,6 +29,13 @@ function LockContent({ children }) {
   );
 }
 
+function AccountNotifications({ children }) {
+  const { user } = useAuth();
+  return (
+    <NotificationProvider accountId={user?.id}>{children}</NotificationProvider>
+  );
+}
+
 // We will use one function for our app wrapper
 export default function MyApp({ Component, pageProps }) {
   return (
@@ -35,17 +44,20 @@ export default function MyApp({ Component, pageProps }) {
         <I18nProvider>
           <AppProvider>
             <LockContent>
-              <NotificationProvider>
+              <AccountNotifications>
+                <PwaManager />
                 <CollaborationProvider>
                   <SettingsProvider>
                     <DriveProvider>
                       <MusicProvider>
-                        <Component {...pageProps} />
+                        <ContextMenuProvider>
+                          <Component {...pageProps} />
+                        </ContextMenuProvider>
                       </MusicProvider>
                     </DriveProvider>
                   </SettingsProvider>
                 </CollaborationProvider>
-              </NotificationProvider>
+              </AccountNotifications>
             </LockContent>
           </AppProvider>
         </I18nProvider>

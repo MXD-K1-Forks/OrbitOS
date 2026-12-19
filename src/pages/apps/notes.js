@@ -1,11 +1,22 @@
 // src/pages/apps/notes.js
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { useTheme } from '@/context/ThemeContext';
 import { useDrive } from '@/context/DriveContext';
 import { useCollaboration } from '@/context/CollaborationContext';
 import { XMarkIcon } from '@heroicons/react/24/outline';
-import * as Delta from 'quill-delta';
+import Delta from 'quill-delta';
+
+const deltaToText = (delta) =>
+  (delta?.ops || [])
+    .map((op) => (typeof op.insert === 'string' ? op.insert : ''))
+    .join('');
 import CollaborationToolbar from '@/components/collaboration/CollaborationToolbar';
 import { useNotification } from '@/system/services/NotificationRegistry';
 
@@ -85,6 +96,8 @@ const Notes = ({
   } = useCollaboration();
 
   const { showNotification } = useNotification();
+  const notifyNotes = (message, type) =>
+    showNotification(message, type, 5000, { appId: 'notes' });
 
   // --- STATE MANAGEMENT ---
   const [content, setContent] = useState('');
@@ -205,7 +218,7 @@ const Notes = ({
     socket.on('document-update', ({ delta, version, userId }) => {
       const newDelta = documentState.content.compose(new Delta(delta));
       setDocumentState({ content: newDelta, version });
-      setContent(newDelta.toString());
+      setContent(deltaToText(newDelta));
     });
 
     return () => {
@@ -432,7 +445,7 @@ const Notes = ({
     document.body.removeChild(link);
     URL.revokeObjectURL(href);
     setHasChanges(false);
-    showNotification('File saved locally', 'success');
+    notifyNotes('File saved locally', 'success');
   };
 
   const handleCreateNewLocal = () => {
@@ -445,7 +458,7 @@ const Notes = ({
       setContent('');
       setDriveFileId(null);
       setHasChanges(false);
-      showNotification(`Created new local file: ${newFileName}`, 'success');
+      notifyNotes(`Created new local file: ${newFileName}`, 'success');
     }
   };
 
@@ -536,12 +549,6 @@ const Notes = ({
     }, 0);
   };
 
-  const handleBold = () => wrapSelectedText('**');
-  const handleItalic = () => wrapSelectedText('*');
-  const handleStrikethrough = () => wrapSelectedText('~~');
-  const handleCode = () => wrapSelectedText('`');
-  const handleHeader = () => wrapSelectedText('# ', '');
-
   // --- COMBINED CONTENT HANDLER ---
   const handleContentChange = (e) => {
     const newContent = e.target.value;
@@ -630,14 +637,14 @@ const Notes = ({
         // Update fileName with the name from server (in case it was changed)
         setFileName(file.name);
 
-        showNotification('Note saved successfully!', 'success');
+        notifyNotes('Note saved successfully!', 'success');
         setHasChanges(false);
       } else {
         throw new Error('Save failed');
       }
     } catch (error) {
       console.error('Save failed:', error);
-      showNotification('Failed to save note', 'error');
+      notifyNotes('Failed to save note', 'error');
     }
   };
 
@@ -668,13 +675,13 @@ const Notes = ({
         setFileName(savedFile.name);
         setHasChanges(false);
 
-        showNotification(`Note saved as "${savedFile.name}"`, 'success');
+        notifyNotes(`Note saved as "${savedFile.name}"`, 'success');
       } else {
         throw new Error('Save As failed');
       }
     } catch (error) {
       console.error('Save As failed:', error);
-      showNotification('Failed to save note', 'error');
+      notifyNotes('Failed to save note', 'error');
     }
   };
 
@@ -722,9 +729,59 @@ const Notes = ({
       };
     } catch (error) {
       console.error('Print failed:', error);
-      showNotification('Failed to open print dialog', 'error');
+      notifyNotes('Failed to open print dialog', 'error');
     }
   };
+
+  // --- LATEST HANDLERS FOR MENUS, SHORTCUTS AND THE TOOLBAR ---
+  // Desktop gives Notes the same services for the life of the window
+  // (#203), so menus and shortcuts are set up once, not on every render.
+  // What they register must therefore not be a handler from the render that
+  // set them up (it would save or format old text): each registered action
+  // calls the latest handler through this ref instead.
+  const latestHandlersRef = useRef({});
+  useEffect(() => {
+    latestHandlersRef.current = {
+      handleNew,
+      handleOpen,
+      handleOpenLocal,
+      handleOpenFromDrive,
+      handleSave,
+      handleSaveAs,
+      handleSaveAsLocal,
+      handleSaveLocal,
+      handlePrint,
+      handleCreateNewLocal,
+      handleFindNext,
+      handleFindPrevious,
+      handleSelectAndFindNext,
+      wrapSelectedText,
+    };
+  });
+  const latest = useCallback(
+    (name) =>
+      (...args) =>
+        latestHandlersRef.current[name](...args),
+    [],
+  );
+
+  // The markdown toolbar lives in EnhancedWindow, so Notes hands these
+  // actions up through setMarkdownActions. They keep one identity for the
+  // life of the window: new functions on every render re-ran that hand-off,
+  // which re-rendered Notes, forever (#203).
+  const markdownActions = useMemo(() => {
+    const wrapWith =
+      (prefix, suffix = prefix) =>
+      () =>
+        latestHandlersRef.current.wrapSelectedText(prefix, suffix);
+    return {
+      handleBold: wrapWith('**'),
+      handleItalic: wrapWith('*'),
+      handleStrikethrough: wrapWith('~~'),
+      handleCode: wrapWith('`'),
+      handleHeader: wrapWith('# ', ''),
+    };
+  }, []);
 
   // --- USEEFFECT HOOKS FOR SERVICES ---
   useEffect(() => {
@@ -734,26 +791,30 @@ const Notes = ({
         .find((d) => d.label === 'File');
       if (fileMenu) {
         fileMenu.items = [
-          { label: 'New', action: handleNew },
+          { label: 'New', action: latest('handleNew') },
           { type: 'separator' },
-          { label: 'Open', action: handleOpen },
-          { label: 'Open Local File', action: handleOpenLocal },
+          { label: 'Open', action: latest('handleOpen') },
+          { label: 'Open Local File', action: latest('handleOpenLocal') },
           {
             label: 'Open from Google Drive',
-            action: handleOpenFromDrive,
+            action: latest('handleOpenFromDrive'),
             disabled: !isDriveConnected,
           },
           { type: 'separator' },
-          { label: 'Save', action: handleSave, disabled: !hasChanges },
-          { label: 'Save As', action: handleSaveAs },
-          { label: 'Save As Local', action: handleSaveAsLocal },
+          {
+            label: 'Save',
+            action: latest('handleSave'),
+            disabled: !hasChanges,
+          },
+          { label: 'Save As', action: latest('handleSaveAs') },
+          { label: 'Save As Local', action: latest('handleSaveAsLocal') },
           {
             label: 'Save Local',
-            action: handleSaveLocal,
+            action: latest('handleSaveLocal'),
             disabled: !hasChanges,
           },
           { type: 'separator' },
-          { label: 'Print', action: handlePrint },
+          { label: 'Print', action: latest('handlePrint') },
         ];
       }
 
@@ -774,31 +835,34 @@ const Notes = ({
       if (searchMenu) {
         searchMenu.items.forEach((item) => {
           if (item.label === 'Select and Find Next') {
-            item.action = handleSelectAndFindNext;
+            item.action = latest('handleSelectAndFindNext');
             item.disabled = !hasSelection;
           }
         });
       }
     }
-  }, [dropdownService, hasChanges, hasSelection, isDriveConnected]);
+  }, [dropdownService, hasChanges, hasSelection, isDriveConnected, latest]);
 
   useEffect(() => {
     if (keyShortcutService) {
-      keyShortcutService.register('Ctrl+s', handleSave);
-      keyShortcutService.register('Ctrl+Shift+s', handleSaveLocal); // New shortcut for local save
-      keyShortcutService.register('Ctrl+n', handleNew);
-      keyShortcutService.register('Ctrl+Shift+n', handleCreateNewLocal); // New shortcut for new local file
+      keyShortcutService.register('Ctrl+s', latest('handleSave'));
+      keyShortcutService.register('Ctrl+Shift+s', latest('handleSaveLocal')); // New shortcut for local save
+      keyShortcutService.register('Ctrl+n', latest('handleNew'));
+      keyShortcutService.register(
+        'Ctrl+Shift+n',
+        latest('handleCreateNewLocal'),
+      ); // New shortcut for new local file
       keyShortcutService.register('Ctrl+f', () => setShowFindReplace(true));
       keyShortcutService.register('Ctrl+h', () => setShowFindReplace(true));
-      keyShortcutService.register('F3', handleFindNext);
-      keyShortcutService.register('Shift+F3', handleFindPrevious);
-      keyShortcutService.register('Ctrl+F3', handleSelectAndFindNext);
+      keyShortcutService.register('F3', latest('handleFindNext'));
+      keyShortcutService.register('Shift+F3', latest('handleFindPrevious'));
+      keyShortcutService.register('Ctrl+F3', latest('handleSelectAndFindNext'));
 
       return () => {
         keyShortcutService.cleanup();
       };
     }
-  }, [keyShortcutService]);
+  }, [keyShortcutService, latest]);
 
   useEffect(() => {
     if (infoService)
@@ -806,22 +870,8 @@ const Notes = ({
   }, [infoService]);
 
   useEffect(() => {
-    if (setMarkdownActions)
-      setMarkdownActions({
-        handleBold,
-        handleItalic,
-        handleStrikethrough,
-        handleCode,
-        handleHeader,
-      });
-  }, [
-    setMarkdownActions,
-    handleBold,
-    handleItalic,
-    handleStrikethrough,
-    handleCode,
-    handleHeader,
-  ]);
+    if (setMarkdownActions) setMarkdownActions(markdownActions);
+  }, [setMarkdownActions, markdownActions]);
 
   // --- JSX RENDER ---
   return (
@@ -890,7 +940,7 @@ const Notes = ({
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setShowFindReplace(false)}
-            className={`ml-auto p-1 rounded ${theme.app.button_subtle_hover}`}
+            className={`ms-auto p-1 rounded ${theme.app.button_subtle_hover}`}
           >
             <XMarkIcon className="w-4 h-4" />
           </button>
@@ -928,7 +978,7 @@ const Notes = ({
           ))}
 
         <div
-          className={`absolute bottom-4 right-5 z-10 text-xs font-mono px-3 py-1 rounded-full shadow-lg opacity-80 pointer-events-none ${theme.app.badge}`}
+          className={`absolute bottom-4 end-5 z-10 text-xs font-mono px-3 py-1 rounded-full shadow-lg opacity-80 pointer-events-none ${theme.app.badge}`}
         >
           {wordCount} {wordCount === 1 ? 'word' : 'words'}
         </div>
@@ -998,7 +1048,7 @@ const Notes = ({
                     handleOpenLocal();
                     setShowDocumentPicker(false);
                   }}
-                  className={`w-full p-3 text-left rounded-lg border-2 ${theme.app.button_subtle_hover} ${theme.app.border} mb-2`}
+                  className={`w-full p-3 text-start rounded-lg border-2 ${theme.app.button_subtle_hover} ${theme.app.border} mb-2`}
                 >
                   <div className="font-semibold">Open Local File</div>
                   <div className="text-sm opacity-75">
@@ -1018,7 +1068,7 @@ const Notes = ({
                       setShowOpenModal(true);
                       setShowDocumentPicker(false);
                     }}
-                    className={`w-full p-3 text-left rounded-lg border-2 ${theme.app.button_subtle_hover} ${theme.app.border} mb-2`}
+                    className={`w-full p-3 text-start rounded-lg border-2 ${theme.app.button_subtle_hover} ${theme.app.border} mb-2`}
                   >
                     <div className="font-semibold">Open from Google Drive</div>
                     <div className="text-sm opacity-75">
@@ -1061,9 +1111,11 @@ const Notes = ({
                             JSON.stringify(currentNote),
                           );
                         }}
-                        className={`w-full p-3 text-left rounded ${theme.app.button_subtle_hover} mb-1`}
+                        className={`w-full p-3 text-start rounded ${theme.app.button_subtle_hover} mb-1`}
                       >
-                        <div className="font-medium truncate">{file.name}</div>
+                        <div dir="ltr" className="font-medium truncate">
+                          {file.name}
+                        </div>
                         <div className="text-xs opacity-75">
                           {new Date(file.lastModified).toLocaleDateString()} •
                           {file.content
@@ -1089,7 +1141,7 @@ const Notes = ({
                   handleNew();
                   setShowDocumentPicker(false);
                 }}
-                className={`w-full p-3 text-left rounded-lg border-2 border-dashed ${theme.app.button_subtle_hover} ${theme.app.border}`}
+                className={`w-full p-3 text-start rounded-lg border-2 border-dashed ${theme.app.button_subtle_hover} ${theme.app.border}`}
               >
                 <div className="font-semibold">+ Create New File</div>
                 <div className="text-sm opacity-75">

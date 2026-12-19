@@ -5,6 +5,8 @@ import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
+import SnapLayoutPicker from '@/system/components/SnapLayoutPicker';
+import getSnapLayoutPicker from '@/lib/snapLayoutPicker';
 import { TASKBAR_HEIGHT } from '@/system/config/window';
 
 const DEFAULT_SIZE = { width: 700, height: 500 };
@@ -17,7 +19,8 @@ export default function EnhancedWindow({
   infoService,
   keyShortcutService,
 }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
+  const [size, setSize] = useState(DEFAULT_SIZE);
   const { theme } = useTheme();
   const [position, setPosition] = useState({
     x: 100 + Math.random() * 200,
@@ -30,6 +33,15 @@ export default function EnhancedWindow({
   const [markdownActions, setMarkdownActions] = useState(null);
   const dragRef = useRef({ startX: 0, startY: 0 });
   const windowRef = useRef(null);
+
+  useEffect(() => {
+    if (!app.placement) return;
+    setPosition(app.placement.position);
+    setSize(app.placement.size);
+    setIsMaximized(false);
+    setIsDragging(false);
+  }, [app.placement]);
+  const snapPicker = getSnapLayoutPicker(app, state, dispatch);
 
   const handleMouseDown = (e) => {
     // A maximized window stays put, like the other app windows.
@@ -121,13 +133,14 @@ export default function EnhancedWindow({
           exit={{ scale: 0.8, opacity: 0, y: 50 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
           className={`absolute ${theme.window.bg} ${theme.window.border} border rounded-lg shadow-lg overflow-hidden`}
+          data-testid={`app-window-${app.id}`}
           style={{
             left: isMaximized ? 0 : position.x,
             top: isMaximized ? 0 : position.y,
-            width: isMaximized ? window.innerWidth : DEFAULT_SIZE.width,
+            width: isMaximized ? window.innerWidth : size.width,
             height: isMaximized
               ? window.innerHeight - TASKBAR_HEIGHT
-              : DEFAULT_SIZE.height,
+              : size.height,
             zIndex: app.alwaysOnTop ? 10000 + app.zIndex : app.zIndex,
           }}
           onMouseMove={handleMouseMove}
@@ -138,6 +151,7 @@ export default function EnhancedWindow({
           {/* Top Window Bar */}
           <div
             className={`${theme.window.header} px-3 py-2 flex justify-between items-center window-drag border-b ${theme.app.border}`}
+            data-testid="window-title-bar"
             style={{ height: '32px' }}
             onMouseDown={handleMouseDown}
             onDoubleClick={handleToggleMaximize}
@@ -155,6 +169,7 @@ export default function EnhancedWindow({
               onMouseDown={(e) => e.stopPropagation()}
               onDoubleClick={(e) => e.stopPropagation()}
             >
+              {snapPicker && <SnapLayoutPicker theme={theme} {...snapPicker} />}
               <button
                 onClick={handleToggleAlwaysOnTop}
                 className={`w-3 h-3 rounded-full transition-colors ${
@@ -219,7 +234,7 @@ export default function EnhancedWindow({
 
                   {activeDropdown === dropdown.label && (
                     <div
-                      className={`absolute top-full left-0 mt-1 rounded shadow-lg min-w-48 z-50 py-1 ${theme.app.dropdown_bg}`}
+                      className={`absolute top-full start-0 mt-1 rounded shadow-lg min-w-48 z-50 py-1 ${theme.app.dropdown_bg}`}
                     >
                       {dropdown.items.map((item, index) =>
                         item.type === 'separator' ? (
@@ -237,7 +252,7 @@ export default function EnhancedWindow({
                               handleMenuItemClick(item.action);
                             }}
                             disabled={item.disabled}
-                            className={`w-full text-left px-3 py-2 flex justify-between items-center ${theme.app.text} ${
+                            className={`w-full text-start px-3 py-2 flex justify-between items-center ${theme.app.text} ${
                               item.disabled
                                 ? 'opacity-50 cursor-not-allowed'
                                 : theme.app.dropdown_item_hover
@@ -246,7 +261,8 @@ export default function EnhancedWindow({
                             <span>{item.label}</span>
                             {item.shortcut && (
                               <span
-                                className={`text-xs ml-4 ${theme.app.text_subtle}`}
+                                dir="ltr"
+                                className={`text-xs ms-4 ${theme.app.text_subtle}`}
                               >
                                 {item.shortcut}
                               </span>
@@ -262,7 +278,7 @@ export default function EnhancedWindow({
               {/* Markdown Formatting Buttons */}
               {app.id === 'notes' && markdownActions && (
                 <div
-                  className={`flex items-center gap-1 ml-4 border-l pl-4 ${theme.app.border}`}
+                  className={`flex items-center gap-1 ms-4 border-s ps-4 ${theme.app.border}`}
                 >
                   <button
                     onMouseDown={(e) => e.preventDefault()}
@@ -308,7 +324,7 @@ export default function EnhancedWindow({
               )}
 
               {infoService && (
-                <div className="ml-auto">
+                <div className="ms-auto">
                   <button
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => {

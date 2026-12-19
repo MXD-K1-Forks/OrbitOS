@@ -58,6 +58,8 @@ jest.mock('../src/context/MusicContext', () => ({
   }),
 }));
 
+jest.mock('../src/components/NotificationCenter', () => () => null);
+
 const Taskbar = require('../src/components/Taskbar').default;
 
 describe('Taskbar Hydration Error Fix', () => {
@@ -89,5 +91,20 @@ describe('Taskbar Hydration Error Fix', () => {
     // Just check that it shows some time format, not empty
     expect(clockElement.textContent).not.toBe('');
     expect(clockElement.textContent).toMatch(/[\d:apm]/i);
+  });
+});
+
+describe('Taskbar with store apps', () => {
+  afterEach(() => {
+    mockState.openApps = [];
+  });
+
+  test('renders an open app whose manifest has no icon (#177)', () => {
+    // orbit.schema.json only requires id, name, version and entry.
+    mockState.openApps = [{ id: 'orbit-terminal', name: 'Terminal' }];
+
+    render(React.createElement(Taskbar));
+
+    expect(screen.getByTitle('Terminal')).toHaveTextContent('📱');
   });
 });

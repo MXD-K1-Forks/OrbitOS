@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useApp } from '@/context/AppContext';
+import { useI18n } from '@/context/I18nContext';
 import { useTheme } from '@/context/ThemeContext';
 import {
   evaluateExpression,
@@ -11,13 +12,18 @@ import {
 } from '../../lib/calculatorUtils';
 
 const MEMORY_ACTIONS = ['MC', 'MR', 'M+', 'M−'];
+const CALCULATOR_ERROR_KEYS = {
+  'Cannot divide by zero': 'calculator.errors.divideByZero',
+  'Invalid expression': 'calculator.errors.invalidExpression',
+  'Result is out of range': 'calculator.errors.outOfRange',
+};
 
 function formatExpression(expression) {
   return expression.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
 }
 
-function formatHistoryTime(timestamp) {
-  return new Date(timestamp).toLocaleString(undefined, {
+function formatHistoryTime(timestamp, locale) {
+  return new Date(timestamp).toLocaleString(locale, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -35,6 +41,7 @@ function isEditableTarget(target) {
 
 export default function Calculator() {
   const { state } = useApp();
+  const { t, locale } = useI18n();
   const { theme } = useTheme();
 
   const calculatorTheme = theme.calculator;
@@ -220,9 +227,10 @@ export default function Calculator() {
       setIsResultDisplayed(true);
       setError('');
     } catch (calculationError) {
-      setError(
-        calculationError.message || 'Unable to calculate this expression',
-      );
+      const errorKey =
+        CALCULATOR_ERROR_KEYS[calculationError.message] ||
+        'calculator.errors.unable';
+      setError(t(errorKey));
 
       setIsResultDisplayed(false);
     }
@@ -358,7 +366,7 @@ export default function Calculator() {
   })();
 
   const displayValue = error
-    ? 'Error'
+    ? t('calculator.errorDisplay')
     : isResultDisplayed
       ? expression || '0'
       : previewResult || formatExpression(expression) || '0';
@@ -385,7 +393,7 @@ export default function Calculator() {
       key: 'Backspace',
       tone: 'function',
       action: deleteLastCharacter,
-      ariaLabel: 'Backspace',
+      ariaLabel: t('calculator.backspace'),
     },
     {
       id: 'percent',
@@ -487,13 +495,13 @@ export default function Calculator() {
             <p
               className={`${calculatorTheme.displaySubtext} text-[10px] font-semibold uppercase tracking-[0.2em]`}
             >
-              OrbitOS / Utilities
+              {t('calculator.category')}
             </p>
 
             <h2
               className={`${appTheme.text} text-lg font-semibold tracking-tight`}
             >
-              Calculator
+              {t('apps.calculator')}
             </h2>
           </div>
 
@@ -505,7 +513,7 @@ export default function Calculator() {
             className={`${calculatorTheme.historyToggle} inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors`}
           >
             <span aria-hidden="true">◷</span>
-            History
+            {t('calculator.history')}
             <span className="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px]">
               {history.length}
             </span>
@@ -517,16 +525,35 @@ export default function Calculator() {
           className={`${calculatorTheme.display} flex min-h-[88px] shrink-0 flex-col justify-between rounded-2xl p-3 shadow-xl`}
         >
           <div
-            className={`${calculatorTheme.displaySubtext} min-h-5 truncate text-right text-xs`}
+            className={`${calculatorTheme.displaySubtext} min-h-5 truncate text-xs ${
+              isResultDisplayed
+                ? lastExpression
+                  ? 'text-right'
+                  : 'text-end'
+                : expression
+                  ? 'text-right'
+                  : 'text-end'
+            }`}
           >
-            {isResultDisplayed
-              ? lastExpression
-                ? `${formatExpression(lastExpression)} =`
-                : 'Result'
-              : formatExpression(expression) || 'Ready for a calculation'}
+            {isResultDisplayed ? (
+              lastExpression ? (
+                <span dir="ltr" className="inline-block">
+                  {`${formatExpression(lastExpression)} =`}
+                </span>
+              ) : (
+                t('calculator.result')
+              )
+            ) : expression ? (
+              <span dir="ltr" className="inline-block">
+                {formatExpression(expression)}
+              </span>
+            ) : (
+              t('calculator.ready')
+            )}
           </div>
 
           <div
+            dir="ltr"
             aria-live="polite"
             aria-atomic="true"
             className={`${calculatorTheme.displayText} break-all text-right font-mono text-3xl font-light tracking-tight sm:text-4xl`}
@@ -537,7 +564,7 @@ export default function Calculator() {
           {error && (
             <p
               role="alert"
-              className="mt-1 text-right text-xs font-medium text-red-500"
+              className="mt-1 text-end text-xs font-medium text-red-500"
             >
               {error}
             </p>
@@ -545,7 +572,7 @@ export default function Calculator() {
         </div>
 
         {/* Memory buttons */}
-        <div className="grid shrink-0 grid-cols-4 gap-1.5">
+        <div dir="ltr" className="grid shrink-0 grid-cols-4 gap-1.5">
           {MEMORY_ACTIONS.map((action) => (
             <motion.button
               key={action}
@@ -556,12 +583,12 @@ export default function Calculator() {
               className={`${calculatorTheme.memoryButton} min-h-7 rounded-xl px-1 py-1 text-[11px] font-semibold transition-colors`}
               aria-label={
                 action === 'MC'
-                  ? 'Memory clear'
+                  ? t('calculator.memoryClear')
                   : action === 'MR'
-                    ? 'Memory recall'
+                    ? t('calculator.memoryRecall')
                     : action === 'M+'
-                      ? 'Memory add'
-                      : 'Memory subtract'
+                      ? t('calculator.memoryAdd')
+                      : t('calculator.memorySubtract')
               }
             >
               {action}
@@ -570,7 +597,10 @@ export default function Calculator() {
         </div>
 
         {/* Calculator keypad */}
-        <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-5 gap-1.5">
+        <div
+          dir="ltr"
+          className="grid min-h-0 flex-1 grid-cols-4 grid-rows-5 gap-1.5"
+        >
           {keypadButtons.map((button) => (
             <motion.button
               key={button.id}
@@ -596,7 +626,7 @@ export default function Calculator() {
         <p
           className={`${calculatorTheme.displaySubtext} shrink-0 text-center text-[10px]`}
         >
-          Keyboard: 0–9 · + − × ÷ · Enter · Backspace · Esc
+          {t('calculator.keyboardHint')}
         </p>
       </section>
 
@@ -616,11 +646,11 @@ export default function Calculator() {
                 <h3
                   className={`${calculatorTheme.historyTitle} text-sm font-semibold`}
                 >
-                  History
+                  {t('calculator.history')}
                 </h3>
 
                 <p className={`${calculatorTheme.historyMuted} text-[10px]`}>
-                  Recent calculations
+                  {t('calculator.recentCalculations')}
                 </p>
               </div>
 
@@ -630,16 +660,16 @@ export default function Calculator() {
                 disabled={history.length === 0}
                 className={`${calculatorTheme.historyAction} rounded-lg px-2 py-1 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-40`}
               >
-                Clear
+                {t('calculator.clearHistory')}
               </button>
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5">
+            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pe-0.5">
               {history.length === 0 ? (
                 <p
                   className={`${calculatorTheme.historyMuted} m-auto px-2 text-center text-xs leading-5`}
                 >
-                  Your calculations will appear here.
+                  {t('calculator.emptyHistory')}
                 </p>
               ) : (
                 history.map((entry, index) => (
@@ -647,16 +677,20 @@ export default function Calculator() {
                     key={`${entry.timestamp}-${index}`}
                     type="button"
                     onClick={() => restoreHistoryEntry(entry)}
-                    className={`${calculatorTheme.historyItem} group w-full rounded-xl p-2 text-left transition-colors`}
-                    title={`Restore ${entry.expression}`}
+                    className={`${calculatorTheme.historyItem} group w-full rounded-xl p-2 text-start transition-colors`}
+                    title={t('calculator.restoreEntry', {
+                      expression: entry.expression,
+                    })}
                   >
                     <span
+                      dir="ltr"
                       className={`${calculatorTheme.historyMuted} ${calculatorTheme.historyItemHoverText} block truncate text-[10px]`}
                     >
                       {formatExpression(entry.expression)}
                     </span>
 
                     <span
+                      dir="ltr"
                       className={`${calculatorTheme.historyResult} ${calculatorTheme.historyItemHoverText} mt-1 block truncate text-right text-sm font-semibold`}
                     >
                       {entry.result}
@@ -665,7 +699,7 @@ export default function Calculator() {
                     <span
                       className={`${calculatorTheme.historyMuted} ${calculatorTheme.historyItemHoverText} mt-1 block text-right text-[9px]`}
                     >
-                      {formatHistoryTime(entry.timestamp)}
+                      {formatHistoryTime(entry.timestamp, locale)}
                     </span>
                   </button>
                 ))

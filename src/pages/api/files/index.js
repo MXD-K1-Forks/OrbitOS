@@ -68,22 +68,20 @@ export default async function handler(req, res) {
 
     // List files for the File Manager and Document Picker
     try {
-      const files = await File.find({
+      const query = File.find({
         $or: [{ owner: user._id }, { 'collaborators.user': user._id }],
       }).populate('owner', 'username _id'); // Include _id in populate
 
       // ?meta=1 returns metadata only (no content) — used by apps that
-      // scan the library, such as the Music Player.
+      // scan the library, such as the Music Player. The projection runs in
+      // MongoDB, so audio and image blobs (up to ~10 MB each) never leave
+      // the database or get hydrated into Mongoose documents (#236).
       if (req.query.meta === '1') {
-        return res.json({
-          files: files.map((f) => {
-            const obj = f.toObject();
-            delete obj.content;
-            return obj;
-          }),
-        });
+        const files = await query.select('-content').lean();
+        return res.json({ files });
       }
 
+      const files = await query;
       res.json({ files });
     } catch (error) {
       res.status(500).json({ error: 'Failed to fetch files' });
@@ -111,9 +109,13 @@ export default async function handler(req, res) {
             _id: id,
             $or: [
               { owner: user._id },
+              // $elemMatch: the user AND the edit permission must be on the
+              // same collaborator entry. Without it, a view-only collaborator
+              // could save whenever someone else on the file had edit rights.
               {
-                'collaborators.user': user._id,
-                'collaborators.permission': 'edit',
+                collaborators: {
+                  $elemMatch: { user: user._id, permission: 'edit' },
+                },
               },
             ],
           },

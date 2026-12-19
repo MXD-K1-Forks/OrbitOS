@@ -1,6 +1,6 @@
 // src/components/Desktop.js
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useSettings } from '@/context/SettingsContext';
@@ -8,11 +8,12 @@ import { useAuth } from '@/context/AuthContext';
 import useStartupSound from '@/hooks/useStartupSound';
 import useDesktopLayout from '@/hooks/useDesktopLayout';
 import { useI18n } from '@/context/I18nContext';
+import { useContextMenu } from '@/context/ContextMenuContext';
 
 import AppIcon from './AppIcon';
-import DesktopContextMenu from './DesktopContextMenu';
 import Window from './Window';
 import EnhancedWindow from './EnhancedWindow';
+import useAppServices from '@/hooks/useAppServices';
 import Taskbar from './Taskbar';
 import AvatarEditor from './AvatarEditor';
 import LockScreen from './LockScreen';
@@ -22,6 +23,7 @@ import TopBarDropdownService from '@/system/services/TopBarDropdownService';
 import TopBarInfoAboutService from '@/system/services/TopBarInfoAboutService';
 import WindowTopBarKeyShortcutRegistrationService from '@/system/services/WindowTopBarKeyShortcutRegistrationService';
 import AppRegistry from '@/system/services/AppRegistry';
+import SettingsAppDefinition from '@/system/apps/SettingsApp';
 
 // App component imports for the mapping
 import NotesApp from '@/pages/apps/notes';
@@ -33,6 +35,16 @@ import Calculator from '@/pages/apps/calculator';
 import AppStoreApp from '@/pages/apps/appstore';
 import WeatherApp from '@/pages/apps/weather';
 import MusicPlayerApp from '@/pages/apps/musicplayer';
+import PhotosApp from '@/pages/apps/photos';
+import PaintApp from '@/pages/apps/paint';
+import GamesApp from '@/pages/apps/games';
+import TextEditor from '@/pages/apps/texteditor';
+import Terminal from '@/pages/apps/terminal';
+import TodoApp from '@/pages/apps/todo';
+import TaskReminders from './TaskReminders';
+import CalendarApp from '@/pages/apps/calendar';
+import CalendarReminders from './CalendarReminders';
+
 import TabManager from './TabManager';
 import WeatherWidget from './WeatherWidget';
 import { useLock } from '@/context/LockContext';
@@ -47,6 +59,14 @@ const appComponents = {
   appstore: AppStoreApp,
   weather: WeatherApp,
   musicplayer: MusicPlayerApp,
+  photos: PhotosApp,
+  paint: PaintApp,
+  games: GamesApp,
+  texteditor: TextEditor,
+  terminal: Terminal,
+  todo: TodoApp,
+  calendar: CalendarApp,
+
   'tab-manager': TabManager,
 };
 
@@ -109,9 +129,10 @@ const DynamicApp = ({ appId }) => {
 };
 
 export default function Desktop() {
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const { theme } = useTheme();
-  const { wallpaper } = useSettings();
+  const { wallpaper, availableWallpapers, changeWallpaper } = useSettings();
+  const { openMenu } = useContextMenu();
   const { user, refreshUser } = useAuth();
   // Plays the startup sound once per session when enabled in Settings.
   useStartupSound();
@@ -129,13 +150,31 @@ export default function Desktop() {
   const { layout, grid, move, sortByName, autoArrange } =
     useDesktopLayout(desktopApps);
 
-  const [menu, setMenu] = useState(null); // { x, y } of the desktop menu
-  const closeMenu = useCallback(() => setMenu(null), []);
+  const nextWallpaper = () => {
+    if (!availableWallpapers?.length) return;
+    const i = availableWallpapers.indexOf(wallpaper);
+    changeWallpaper(availableWallpapers[(i + 1) % availableWallpapers.length]);
+  };
+
+  const openSettings = () => {
+    dispatch({ type: 'OPEN_APP', payload: SettingsAppDefinition });
+    dispatch({ type: 'SET_ACTIVE_APP', payload: SettingsAppDefinition.id });
+  };
+
   const handleDesktopContextMenu = (e) => {
     // Only the empty desktop: windows, icons and the taskbar keep their own.
     if (e.target !== e.currentTarget) return;
-    e.preventDefault();
-    setMenu({ x: e.clientX, y: e.clientY });
+    openMenu(
+      e,
+      [
+        { label: t('desktop.sortByName'), onClick: sortByName },
+        { label: t('desktop.autoArrange'), onClick: autoArrange },
+        { separator: true },
+        { label: t('desktop.nextWallpaper'), onClick: nextWallpaper },
+        { label: t('desktop.settings'), onClick: openSettings },
+      ],
+      { label: t('desktop.menu') },
+    );
   };
 
   const createAppServices = (app) => {
@@ -392,8 +431,11 @@ export default function Desktop() {
     return null;
   };
 
+  // The same services for an app on every render, until its window closes.
+  const getAppServices = useAppServices(state.openApps, createAppServices);
+
   const renderWindow = (app) => {
-    const services = createAppServices(app);
+    const services = getAppServices(app);
     const AppComponent = appComponents[app.component];
 
     // Handle dynamic installed apps
@@ -462,21 +504,14 @@ export default function Desktop() {
             />
           ))}
 
-        {menu && (
-          <DesktopContextMenu
-            x={menu.x}
-            y={menu.y}
-            label={t('desktop.menu')}
-            onClose={closeMenu}
-            items={[
-              { label: t('desktop.sortByName'), onSelect: sortByName },
-              { label: t('desktop.autoArrange'), onSelect: autoArrange },
-            ]}
-          />
-        )}
-
         {/* Desktop Widgets */}
         <WeatherWidget />
+
+        {/* To-Do reminders run here so they fire with the app closed. */}
+        <TaskReminders />
+
+        {/* Calendar reminders run here so they fire with the app closed. */}
+        <CalendarReminders />
 
         {/* Open Application Windows */}
         {state.openApps.map((app) => renderWindow(app))}

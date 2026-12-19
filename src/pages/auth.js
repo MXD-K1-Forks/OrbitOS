@@ -35,9 +35,9 @@ export default function Auth() {
       </div>
 
       {/* Theme switcher */}
-      <div className="absolute right-4 top-4 z-50 sm:right-6 sm:top-6">
+      <div className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6">
         <div
-          className="flex space-x-2 rounded-full border p-2 shadow-xl backdrop-blur-lg"
+          className="flex gap-x-2 rounded-full border p-2 shadow-xl backdrop-blur-lg"
           style={{
             background: authPresentation.switcherBackground,
             borderColor: authPresentation.switcherBorder,
@@ -108,7 +108,7 @@ export default function Auth() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.4 }}
-                className="space-y-4"
+                className="flex flex-wrap justify-center gap-4"
               >
                 <motion.button
                   type="button"

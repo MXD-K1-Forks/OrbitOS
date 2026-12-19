@@ -1,6 +1,8 @@
 // src/components/AppIcon.js
 import { useState, useRef, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useContextMenu } from '@/context/ContextMenuContext';
+import { useI18n } from '@/context/I18nContext';
 import { useNotification } from '@/system/services/NotificationRegistry';
 import {
   CELL_SIZE,
@@ -13,7 +15,9 @@ import {
 export const HOLD_TO_DRAG_MS = 300;
 
 export default function AppIcon({ app, cell, grid, onMove }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
+  const { openMenu } = useContextMenu();
+  const { t } = useI18n();
   const { showNotification } = useNotification();
   const home = cellToPixels(cell);
   // While dragging, the icon follows the pointer; otherwise it sits on its
@@ -34,7 +38,25 @@ export default function AppIcon({ app, cell, grid, onMove }) {
 
   const openApp = () => {
     dispatch({ type: 'OPEN_APP', payload: app });
-    dispatch({ type: 'SET_ACTIVE_APP', payload: app.id });
+  };
+
+  // Right-click menu (#94). Keyboard users reach it with Shift+F10 or the
+  // context-menu key: there is no keydown handler for those, the browser
+  // fires `contextmenu` on the focused icon.
+  const handleContextMenu = (e) => {
+    const isOpen = state.openApps.some((open) => open.id === app.id);
+    openMenu(
+      e,
+      [
+        { label: t('desktop.openApp'), onClick: openApp },
+        {
+          label: t('desktop.closeApp'),
+          disabled: !isOpen,
+          onClick: () => dispatch({ type: 'CLOSE_APP', payload: app.id }),
+        },
+      ],
+      { label: app.name },
+    );
   };
 
   const handleClick = () => {
@@ -53,6 +75,7 @@ export default function AppIcon({ app, cell, grid, onMove }) {
           'Double-click to open • Hold 0.3s to drag',
           'info',
           5000,
+          { history: false },
         );
       } else if (newCount >= 2) {
         openApp();
@@ -113,7 +136,8 @@ export default function AppIcon({ app, cell, grid, onMove }) {
   const isInvalidArea = drag !== null && drag.target === null;
   const shown = drag ? { x: drag.x, y: drag.y } : home;
 
-  const isImagePath = app.icon.startsWith('/');
+  // icon is optional for store packages (orbit.schema.json).
+  const isImagePath = typeof app.icon === 'string' && app.icon.startsWith('/');
 
   return (
     <>
@@ -178,7 +202,7 @@ export default function AppIcon({ app, cell, grid, onMove }) {
         data-testid={`desktop-icon-${app.id}`}
         data-col={cell.col}
         data-row={cell.row}
-        className={`absolute flex flex-col items-center p-2 rounded-lg w-28 text-center cursor-pointer group touch-none select-none ${
+        className={`absolute flex flex-col items-center p-2 rounded-lg w-28 text-center cursor-pointer group touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
           drag ? 'z-50 scale-110' : 'z-10'
         } ${isInvalidArea ? 'animate-pulse' : ''}`}
         style={{
@@ -189,6 +213,17 @@ export default function AppIcon({ app, cell, grid, onMove }) {
             ? 'hue-rotate(0deg) saturate(2) brightness(1.5)'
             : 'none',
         }}
+        // A focusable button for assistive tech: Enter or Space opens the app,
+        // Shift+F10 / the context-menu key opens its menu.
+        role="button"
+        aria-label={app.name}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault(); // Space would scroll the page
+          openApp();
+        }}
+        onContextMenu={handleContextMenu}
         onClick={handleClick}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -213,11 +248,11 @@ export default function AppIcon({ app, cell, grid, onMove }) {
             />
           ) : (
             <span className="text-5xl flex items-center justify-center h-full">
-              {app.icon}
+              {app.icon || '📱'}
             </span>
           )}
           {/* Shortcut indicator */}
-          <div className="absolute -bottom-1 -left-1 w-4 h-4 bg-white rounded-full border border-gray-300 flex items-center justify-center">
+          <div className="absolute -bottom-1 -start-1 w-4 h-4 bg-white rounded-full border border-gray-300 flex items-center justify-center">
             <svg
               className="w-2.5 h-2.5 text-gray-600"
               fill="currentColor"

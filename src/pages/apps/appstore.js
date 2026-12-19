@@ -29,12 +29,16 @@ const AppCard = ({
           <span className={`px-3 py-1 rounded-full ${theme.app.badge}`}>
             v{app.manifest.version}
           </span>
-          <span className={`px-3 py-1 rounded-full ${theme.app.badge}`}>
-            {app.manifest.category}
-          </span>
-          <span className={`px-3 py-1 rounded-full ${theme.app.badge}`}>
-            {app.manifest.author}
-          </span>
+          {app.manifest.category && (
+            <span className={`px-3 py-1 rounded-full ${theme.app.badge}`}>
+              {app.manifest.category}
+            </span>
+          )}
+          {app.manifest.author && (
+            <span className={`px-3 py-1 rounded-full ${theme.app.badge}`}>
+              {app.manifest.author}
+            </span>
+          )}
         </div>
       </div>
       <div className="flex gap-2">
@@ -110,7 +114,9 @@ const AppModal = ({
               <div className="text-6xl">{app.manifest.icon || '📱'}</div>
               <div>
                 <h2 className="text-3xl font-bold">{app.manifest.name}</h2>
-                <p className="text-lg opacity-75">by {app.manifest.author}</p>
+                {app.manifest.author && (
+                  <p className="text-lg opacity-75">by {app.manifest.author}</p>
+                )}
               </div>
             </div>
             <button
@@ -204,18 +210,22 @@ export default function AppStoreApp() {
   const appsPerPage = 6;
 
   const categories = useMemo(() => {
-    const cats = ['all', ...new Set(apps.map((app) => app.manifest.category))];
+    // category is optional in orbit.schema.json
+    const cats = [
+      'all',
+      ...new Set(apps.map((app) => app.manifest.category).filter(Boolean)),
+    ];
     return cats;
   }, [apps]);
 
   const filteredApps = useMemo(() => {
+    const query = searchQuery.toLowerCase();
     return apps.filter((app) => {
-      const matchesSearch =
-        app.manifest.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        app.manifest.description
-          .toLowerCase()
-          .includes(searchQuery.toLowerCase()) ||
-        app.manifest.author.toLowerCase().includes(searchQuery.toLowerCase());
+      // Only id, name, version and entry are required by orbit.schema.json.
+      const { name = '', description = '', author = '' } = app.manifest;
+      const matchesSearch = [name, description, author].some((field) =>
+        String(field).toLowerCase().includes(query),
+      );
       const matchesCategory =
         selectedCategory === 'all' ||
         app.manifest.category === selectedCategory;
@@ -332,7 +342,7 @@ export default function AppStoreApp() {
       payload: {
         id: app.id,
         name: app.manifest.name,
-        icon: app.manifest.icon,
+        icon: app.manifest.icon || '📱',
         component: app.id,
       },
     });
@@ -389,9 +399,9 @@ export default function AppStoreApp() {
               placeholder="Search apps..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full px-4 py-3 pl-12 rounded-lg ${theme.app.table} border focus:outline-none focus:ring-2 focus:ring-blue-500`}
+              className={`w-full px-4 py-3 ps-12 rounded-lg ${theme.app.table} border focus:outline-none focus:ring-2 focus:ring-blue-500`}
             />
-            <div className="absolute left-4 top-1/2 transform -translate-y-1/2 text-xl">
+            <div className="absolute start-4 top-1/2 transform -translate-y-1/2 text-xl">
               🔍
             </div>
           </div>
@@ -461,7 +471,10 @@ export default function AppStoreApp() {
               disabled={currentPage === 1}
               className={`px-4 py-2 rounded-lg ${theme.app.button} disabled:opacity-50 disabled:cursor-not-allowed hover:scale-105 transition-transform`}
             >
-              ← Back
+              <span aria-hidden="true" className="inline-block rtl:rotate-180">
+                ←
+              </span>{' '}
+              Back
             </button>
 
             <div className="flex gap-2">
@@ -489,7 +502,10 @@ export default function AppStoreApp() {
               disabled={currentPage === totalPages}
               className={`px-4 py-2 rounded-lg ${theme.app.button} disabled:opacity-50 disabled:cursor-not-allowed hover:scale-105 transition-transform`}
             >
-              Forward →
+              Forward{' '}
+              <span aria-hidden="true" className="inline-block rtl:rotate-180">
+                →
+              </span>
             </button>
           </div>
         )}
